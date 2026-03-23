@@ -232,21 +232,22 @@ parse_preset(const char *str)
 }
 
 static std::map<std::string, std::string> parse_cpu_custom_temp_sensor(const std::string str) {
-   size_t pos = str.find(",");
-   std::map<std::string, std::string> map;
+    std::map<std::string, std::string> result;
 
-   if (pos != std::string::npos && pos != str.length() - 1) {
-      map["hwmon_name"] = str.substr(0, pos);
-      map["hwmon_input"] = str.substr(pos + 1);
-   }
+    size_t pos = str.find(':');
 
-   SPDLOG_DEBUG(
-      "cpu_custom_temp_sensor: name=\"{}\" input=\"{}\"",
-      map["hwmon_name"],
-      map["hwmon_input"]
-   );
+    if (pos != std::string::npos) {
+        result["hwmon_name"] = str.substr(0, pos);
+        result["hwmon_input"] = str.substr(pos + 1);
+    } else {
+        result["hwmon_name"] = "";
+        result["hwmon_input"] = str;
+    }
 
-   return map;
+    SPDLOG_DEBUG("cpu_custom_temp_sensor: hwmon_name=\"{}\" hwmon_input=\"{}\"",
+                 result["hwmon_name"], result["hwmon_input"]);
+
+    return result;
 }
 
 static uint32_t

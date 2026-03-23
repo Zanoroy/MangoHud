@@ -281,8 +281,10 @@ bool CPUStats::UpdateCoreMhz() {
 }
 
 bool CPUStats::ReadcpuTempFile(int& temp) {
-	if (!m_cpuTempFile)
+	if (!m_cpuTempFile) {
+		SPDLOG_ERROR("Failed to open temp file!");
 		return false;
+	}
 
 	rewind(m_cpuTempFile);
 	fflush(m_cpuTempFile);
@@ -293,6 +295,13 @@ bool CPUStats::ReadcpuTempFile(int& temp) {
 }
 
 bool CPUStats::UpdateCpuTemp() {
+    if (m_cpuTempFile) {
+        int temp = 0;
+        bool ret = ReadcpuTempFile(temp);
+        m_cpuDataTotal.temp = temp;
+        return ret;
+    }
+    // fallback to original APU branch
     if (gpus) {
         for (auto gpu : gpus->available_gpus) {
             if (gpu->is_apu()) {
@@ -301,11 +310,9 @@ bool CPUStats::UpdateCpuTemp() {
             }
         }
     }
-
     int temp = 0;
     bool ret = ReadcpuTempFile(temp);
     m_cpuDataTotal.temp = temp;
-
     return ret;
 }
 
@@ -575,11 +582,17 @@ bool CPUStats::GetCpuFile() {
         std::map<std::string, std::string> custom_sensor = get_params()->cpu_custom_temp_sensor;
 
         if (!custom_sensor["hwmon_name"].empty() && !custom_sensor["hwmon_input"].empty()) {
+            name = custom_sensor["hwmon_name"];  // optional, just to satisfy code
+            input = custom_sensor["hwmon_input"];
+            break;  // stop looping, use this file
+
+            /* 
             if (name != custom_sensor["hwmon_name"])
                 continue;
-
-            find_fallback_input(path, custom_sensor["hwmon_input"].c_str(), input);
+            SPDLOG_ERROR("hwmon: in custom {}", name);
+            find_fallback_input(path, custom_sensor["hwmon_input"].c_str(), input);            
             break;
+            */
         } else if (name == "coretemp") {
             find_input(path, "temp", input, "Package id 0");
             break;
@@ -635,7 +648,8 @@ bool CPUStats::GetCpuFile() {
 
     SPDLOG_INFO("hwmon: using input: {}", input);
     m_cpuTempFile = fopen(input.c_str(), "r");
-
+    if (!m_cpuTempFile)
+        spdlog::error("Could not open cpuTempFile");
     return true;
 }
 
